@@ -1,0 +1,52 @@
+# A web server whose /cgi-bin/burn endpoint spends CPU on every request.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cpu-burner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cpu-burner
+  template:
+    metadata:
+      labels:
+        app: cpu-burner
+    spec:
+      containers:
+        - name: web
+          image: busybox:1.37
+          command: ["sh", "-c"]
+          args:
+            - |
+              mkdir -p /www/cgi-bin
+              cat > /www/cgi-bin/burn <<'SCRIPT'
+              #!/bin/sh
+              i=0
+              while [ $i -lt 50000 ]; do i=$((i+1)); done
+              printf 'Content-Type: text/plain\r\n\r\nburned some CPU on %s\n' "$(hostname)"
+              SCRIPT
+              chmod +x /www/cgi-bin/burn
+              # Run httpd in the background so the shell can catch SIGTERM and stop
+              # it cleanly. (As PID 1, httpd itself would ignore SIGTERM.)
+              httpd -f -p 8080 -h /www &
+              trap 'kill $!; exit 0' TERM
+              wait
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 100m   # the HPA measures usage as a percentage of this
+            limits:
+              cpu: 500m
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cpu-burner
+spec:
+  selector:
+    app: cpu-burner
+  ports:
+    - port: 80
+      targetPort: 8080

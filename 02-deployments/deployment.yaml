@@ -1,0 +1,45 @@
+# Three copies of the same web server, kept running by the Deployment controller.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web          # the Deployment owns every Pod with this label...
+  template:
+    metadata:
+      labels:
+        app: web        # ...and stamps it on every Pod it creates
+    spec:
+      containers:
+        - name: web
+          image: busybox:1.37
+          env:
+            - name: VERSION
+              value: v1
+          command: ["sh", "-c"]
+          args:
+            - |
+              mkdir -p /www
+              echo "Hello from $HOSTNAME (version $VERSION)" > /www/index.html
+              touch /www/ready
+              # Run httpd in the background so the shell can catch SIGTERM and stop
+              # it cleanly. (As PID 1, httpd itself would ignore SIGTERM.)
+              httpd -f -p 8080 -h /www &
+              trap 'kill $!; exit 0' TERM
+              wait
+          ports:
+            - containerPort: 8080
+          # Step 4 explains this: the Pod only gets Service traffic while /ready exists.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 1
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi

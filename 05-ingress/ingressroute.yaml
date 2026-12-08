@@ -1,0 +1,16 @@
+# A Traefik IngressRoute: "requests for web.local go to the web Service".
+# IngressRoute is a custom resource (CRD) that Traefik installs, so this file
+# can't even be applied until Traefik is in the cluster.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: web
+spec:
+  entryPoints:
+    - web                       # Traefik's plain-HTTP listener
+  routes:
+    - kind: Rule
+      match: Host(`web.local`)
+      services:
+        - name: web             # the Service from step 4
+          port: 80

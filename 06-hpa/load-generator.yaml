@@ -1,0 +1,15 @@
+# Calls cpu-burner in a loop. Delete this Pod to stop the load.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-generator
+spec:
+  restartPolicy: Never
+  containers:
+    - name: load
+      image: busybox:1.37
+      command: ["sh", "-c"]
+      args:
+        - |
+          trap 'exit 0' TERM   # as PID 1 the shell would otherwise ignore SIGTERM
+          while true; do wget -q -O /dev/null http://cpu-burner/cgi-bin/burn; done

@@ -1,0 +1,23 @@
+# A single Pod running a tiny web server that greets you with its own name.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hello
+  labels:
+    app: hello
+spec:
+  containers:
+    - name: web
+      image: busybox:1.37
+      command: ["sh", "-c"]
+      args:
+        - |
+          mkdir -p /www
+          echo "Hello from $HOSTNAME" > /www/index.html
+          # Run httpd in the background so the shell can catch SIGTERM and stop
+          # it cleanly. (As PID 1, httpd itself would ignore SIGTERM.)
+          httpd -f -p 8080 -h /www &
+          trap 'kill $!; exit 0' TERM
+          wait
+      ports:
+        - containerPort: 8080
